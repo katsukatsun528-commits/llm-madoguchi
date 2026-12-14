@@ -1,7 +1,7 @@
-// LLM窓口 v0.1.1 (2026-12-14)
+// LLM窓口 v0.1.2 (2026-12-15)
 // オフライン用：キャッシュ優先で開き、ネットにつながっていれば裏で新しい版に更新します。
 // 更新した版は、アプリを2回開くと反映されます。
-const VERSION = '0.1.1';
+const VERSION = '0.1.2';
 const CACHE = 'llm-madoguchi-v' + VERSION;
 const FILES = ['./', './index.html', './manifest.json', './icon-180.png', './icon-192.png', './icon-512.png'];
 

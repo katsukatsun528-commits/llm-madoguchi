@@ -85,8 +85,8 @@ footer{text-align:center;color:var(--sub);font-size:12px;padding:6px 0 0}
 <script>
 'use strict';
 /* ===== 基本情報（画面にも表示する） ===== */
-const APP_VERSION = '0.1.1';
-const APP_DATE = '2026-12-14';
+const APP_VERSION = '0.1.2';
+const APP_DATE = '2026-12-15';
 const KEY = 'llmMadoguchi.v1';
 
 /* ===== 小さな道具 ===== */
@@ -124,15 +124,15 @@ const DEFAULT_RULES = [
   'あなたは、メモを整理する係です。次のルールを必ず守ってください。',
   '1. 出力はJSONだけにする。説明文や前置きは書かない。',
   '2. 種類（type）は memo・event・task のどれか1つにする。',
-  '3. 日付（date）は YYYY-MM-DD、時刻があるときは YYYY-MM-DDTHH:MM の形にする。',
-  '4. 文章に日付がないときは date を null にする。日付を推測して作らない。',
-  '5. 「明日」「来週火曜」などは、依頼文にある今日の日付を基準にして直す。',
-  '6. 分類（category）は、依頼文の分類リストの中から選ぶ。合うものがなければ「未分類」にする。',
-  '7. 文章にない人名・数字・日付・会社情報を作らない。',
-  '8. 本文（body）は、元の文章の意味を変えずに短く整える。',
-  '9. 1つの文章に用件が複数あるときは、items に分けて入れる。',
-  '10. 迷ったときは memo にする。'
+  '3. 日付や時刻を表す言葉（明日、来週火曜、12月20日、午後2時など）が文章にあるときは、その言葉を date_text にそのまま書き写す。日付の計算はしなくてよい。ないときは null にする。',
+  '4. date は、確実にわかるときだけ YYYY-MM-DD（時刻があれば YYYY-MM-DDTHH:MM）で書く。わからないときは null にする。日付を推測して作らない。',
+  '5. 分類（category）は、依頼文の分類リストの中から選ぶ。合うものがなければ「未分類」にする。',
+  '6. 文章にない人名・数字・日付・会社情報を作らない。',
+  '7. 本文（body）は、元の文章の意味を変えずに短く整える。',
+  '8. 1つの文章に用件が複数あるときは、items に分けて入れる。',
+  '9. 迷ったときは memo にする。'
 ].join('\n');
+const DEFAULT_RULES_VERSION = 'v2';
 const DEFAULT_CATS = ['会議・商談', '総務・人事', '店舗運営', '設備・施設', 'IT・システム', '経理', 'その他', '未分類'];
 const TMPL = {
   auto: ['自動で振り分ける', '次の文章を、メモ・予定・タスクに振り分けてください。'],
@@ -164,7 +164,7 @@ function defaultState() {
     v: 1,
     items: sampleItems(),
     drafts: [],
-    settings: { rules: DEFAULT_RULES, rulesVersion: 'v1', categories: DEFAULT_CATS.slice(), modelName: 'Gemma 4', backupHours: 8 },
+    settings: { rules: DEFAULT_RULES, rulesVersion: DEFAULT_RULES_VERSION, categories: DEFAULT_CATS.slice(), modelName: 'Gemma 4', backupHours: 8 },
     backup: { lastAt: null, unbacked: 0 }
   };
 }
@@ -181,6 +181,10 @@ let S = load() || defaultState();
   S.settings = Object.assign({}, d.settings, S.settings || {});
   S.backup = Object.assign({}, d.backup, S.backup || {});
   if (!S.settings.categories.includes('未分類')) S.settings.categories.push('未分類');
+  // v0.1.2：初期のルール集（v1）をv2へ更新（自分で書き換えていない場合のみ）
+  if (S.settings.rulesVersion === 'v1' && /^1\. 出力はJSONだけ/m.test(S.settings.rules) && /10\. 迷ったときは memo/.test(S.settings.rules)) {
+    S.settings.rules = DEFAULT_RULES; S.settings.rulesVersion = DEFAULT_RULES_VERSION;
+  }
 })();
 function markDirty(n) { S.backup.unbacked += (n == null ? 1 : n); }
 
@@ -206,6 +210,7 @@ function extractDate(line) {
   let d = null, m;
   if ((m = line.match(/(\d{4})[\/年\-.](\d{1,2})[\/月\-.](\d{1,2})日?/))) d = new Date(+m[1], +m[2] - 1, +m[3]);
   else if ((m = line.match(/(\d{1,2})月(\d{1,2})日/))) { d = new Date(base.getFullYear(), +m[1] - 1, +m[2]); if (d < addDays(base, -30)) d.setFullYear(d.getFullYear() + 1); }
+  else if (/先週|昨日|一昨日|先月|前回/.test(line)) return null;
   else if (/明後日|あさって/.test(line)) d = addDays(base, 2);
   else if (/明日|あした/.test(line)) d = addDays(base, 1);
   else if (/今日|本日/.test(line)) d = base;
@@ -250,7 +255,8 @@ function buildPrompt(text, tmpl) {
     '【今日の日付】' + ymd(now) + '（' + '日月火水木金土'[now.getDay()] + '曜日）\n' +
     '【分類リスト】' + S.settings.categories.join('、') + '\n' +
     '【依頼】' + TMPL[tmpl][1] + '\n' +
-    '【出力形式】\n{"rules_version":"' + S.settings.rulesVersion + '","items":[{"type":"memo または event または task","title":"","body":"","date":null,"category":""}]}\n\n' +
+    '【出力形式】\n{"rules_version":"' + S.settings.rulesVersion + '","items":[{"type":"memo または event または task","title":"","body":"","date_text":null,"date":null,"category":""}]}\n\n' +
+    '【例】\n元の文章：明日の午後2時に打合せ\n出力：{"rules_version":"' + S.settings.rulesVersion + '","items":[{"type":"event","title":"打合せ","body":"明日の午後2時に打合せ","date_text":"明日の午後2時","date":null,"category":"' + (S.settings.categories.includes('会議・商談') ? '会議・商談' : '未分類') + '"}]}\n\n' +
     '【元の文章】\n' + text;
 }
 function parseLLM(text, original, consent) {
@@ -277,6 +283,13 @@ function parseLLM(text, original, consent) {
         if (fixed && validDate(fixed)) { notes.push('日付の書き方を直しました'); date = fixed; }
         else { notes.push('日付「' + date + '」を読み取れないため空にしました'); date = null; }
       } else if (!validDate(date)) { notes.push('日付「' + date + '」は存在しないため空にしました'); date = null; }
+    }
+    // 日付の計算はアプリが行う（小型モデルは日付の計算が苦手なため）
+    const dtext = (x.date_text == null || x.date_text === '') ? null : String(x.date_text);
+    const appDate = extractDate(dtext || (String(x.title || '') + ' ' + String(x.body || '')));
+    if (appDate && appDate !== date) {
+      notes.push(date ? '日付はアプリが' + (dtext ? '「' + dtext + '」' : '本文') + 'から計算し直しました（LLM：' + date + '）' : '日付をアプリが' + (dtext ? '「' + dtext + '」' : '本文') + 'から補いました');
+      date = appDate;
     }
     let category = String(x.category || '');
     if (!S.settings.categories.includes(category)) { if (category) notes.push('分類「' + category + '」はリスト外のため未分類にしました'); category = '未分類'; }
@@ -631,7 +644,7 @@ const ACT = {
     if (!r || !v) { toast('版番号とルール本文を入れてください'); return; }
     S.settings.rules = r; S.settings.rulesVersion = v; save(); render(); toast('ルール集 ' + v + ' を保存しました');
   },
-  resetRules() { S.settings.rules = DEFAULT_RULES; S.settings.rulesVersion = 'v1'; save(); render(); toast('初期のルール集に戻しました'); },
+  resetRules() { S.settings.rules = DEFAULT_RULES; S.settings.rulesVersion = DEFAULT_RULES_VERSION; save(); render(); toast('初期のルール集に戻しました'); },
   saveCats() {
     const c = $('#s-cats').value.split('\n').map((x) => x.trim()).filter(Boolean);
     if (!c.includes('未分類')) c.push('未分類');
