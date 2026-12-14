@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<title>LLM窓口</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="LLM窓口">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="theme-color" content="#ffffff">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<style>
+:root{--bg:#fff;--fg:#1c1c1e;--sub:#6b7280;--line:#e5e7eb;--pri:#1f6feb;--ok:#16a34a;--warn:#d97706;--bad:#dc2626;--card:#f7f8fa}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN",sans-serif;font-size:16px;line-height:1.5;-webkit-text-size-adjust:100%}
+body{padding-top:env(safe-area-inset-top);padding-bottom:calc(68px + env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:baseline;padding:10px 14px 6px;border-bottom:1px solid var(--line)}
+header h1{font-size:18px;margin:0}
+header .ver{font-size:12px;color:var(--sub)}
+main{padding:10px 14px 24px}
+h2{font-size:18px;margin:6px 0 10px}
+h3{font-size:15px;margin:16px 0 6px;color:var(--sub)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin:0 0 12px}
+label{display:block;font-size:14px;color:var(--sub);margin:10px 0 4px}
+input,select,textarea{width:100%;font-size:16px;padding:10px;border:1px solid #cfd4dc;border-radius:10px;background:#fff;color:var(--fg);font-family:inherit}
+textarea{resize:vertical}
+button{font-family:inherit;font-size:16px}
+.btn{display:block;width:100%;padding:12px;margin:8px 0 0;border:1px solid var(--pri);background:#fff;color:var(--pri);border-radius:10px;font-weight:600}
+.btn.primary{background:var(--pri);color:#fff}
+.btn.danger{border-color:var(--bad);color:var(--bad)}
+.btn:disabled{opacity:.4}
+.mini{padding:6px 10px;border:1px solid var(--pri);background:#fff;color:var(--pri);border-radius:8px;font-size:14px}
+.mini.danger{border-color:var(--bad);color:var(--bad)}
+.seg{display:flex;gap:8px}
+.seg button{flex:1;padding:10px;border:1px solid #cfd4dc;background:#fff;border-radius:10px}
+.seg button.on.granted{background:#e8f6ec;border-color:var(--ok);color:var(--ok);font-weight:600}
+.seg button.on.ungranted{background:#fdecec;border-color:var(--bad);color:var(--bad);font-weight:600}
+.row{display:flex;flex-direction:column;gap:2px;padding:10px 0;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row.done b{text-decoration:line-through;color:var(--sub)}
+.rt{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+.rs{font-size:13px;color:var(--sub)}
+.rs.late{color:var(--bad);font-weight:600}
+.rline{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.b{display:inline-block;font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--line);background:#fff;color:var(--sub)}
+.b.event{border-color:#93c5fd;color:#1d4ed8}
+.b.task{border-color:#fcd34d;color:#b45309}
+.b.memo{border-color:#d1d5db}
+.b.ng{border-color:#fca5a5;color:var(--bad)}
+.status{border-radius:12px;padding:10px 12px;margin:0 0 12px;font-size:14px}
+.status.ok{background:#e8f6ec;color:#166534}
+.status.warn{background:#fff4e0;color:#92400e}
+.status.bad{background:#fdecec;color:#991b1b}
+.note{background:#fff4e0;color:#92400e;border-radius:8px;padding:6px 10px;font-size:13px;margin:6px 0}
+.err{background:#fdecec;color:#991b1b;border-radius:8px;padding:6px 10px;font-size:13px;margin:6px 0}
+.empty{color:var(--sub);padding:14px 0;text-align:center}
+.small{font-size:13px;color:var(--sub)}
+details summary{color:var(--pri);cursor:pointer;margin:6px 0}
+pre{white-space:pre-wrap;word-break:break-word;background:#fff;border:1px solid var(--line);border-radius:8px;padding:8px;font-size:13px;margin:6px 0}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:9px 0 8px;font-size:12px;color:var(--sub);position:relative}
+nav button.on{color:var(--pri);font-weight:700}
+nav .dot{position:absolute;top:4px;left:55%;background:var(--bad);color:#fff;border-radius:999px;font-size:11px;min-width:18px;padding:0 5px;line-height:18px}
+footer{text-align:center;color:var(--sub);font-size:12px;padding:6px 0 0}
+#toast{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);background:#1c1c1e;color:#fff;padding:10px 16px;border-radius:10px;font-size:14px;max-width:88%;opacity:0;pointer-events:none;transition:opacity .2s;z-index:9}
+#toast.show{opacity:.95}
+.filters{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px;margin:6px 0}
+.filters select{padding:8px;font-size:14px}
+</style>
+</head>
+<body>
+<header><h1>LLM窓口</h1><span class="ver" id="hver"></span></header>
+<main id="main"></main>
+<nav id="nav">
+  <button data-tab="today">今日</button>
+  <button data-tab="input">入力</button>
+  <button data-tab="confirm">確認</button>
+  <button data-tab="list">一覧</button>
+  <button data-tab="settings">設定</button>
+</nav>
+<div id="toast"></div>
+<script>
+'use strict';
+/* ===== 基本情報（画面にも表示する） ===== */
+const APP_VERSION = '0.1.1';
+const APP_DATE = '2026-12-14';
+const KEY = 'llmMadoguchi.v1';
+
+/* ===== 小さな道具 ===== */
+const $ = (s) => document.querySelector(s);
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad = (n) => String(n).padStart(2, '0');
+const ymd = (d) => d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+const hm = (d) => pad(d.getHours()) + ':' + pad(d.getMinutes());
+const stampOf = (d) => ymd(d).replace(/-/g, '') + '_' + pad(d.getHours()) + pad(d.getMinutes());
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const TYPES = { memo: 'メモ', event: '予定', task: 'タスク' };
+const DATE_RE = /^\d{4}-\d{2}-\d{2}(T\d{2}:\d{2})?$/;
+const WD = { '日': 0, '月': 1, '火': 2, '水': 3, '木': 4, '金': 5, '土': 6 };
+
+function toDate(s) { return new Date(s.length === 10 ? s + 'T00:00' : s); }
+function validDate(s) {
+  if (s == null || s === '') return true;
+  if (!DATE_RE.test(s)) return false;
+  const d = toDate(s);
+  return !isNaN(d) && ymd(d) === s.slice(0, 10);
+}
+function addDays(d, n) { const x = new Date(d); x.setDate(x.getDate() + n); return x; }
+function daysBetween(a, b) { return Math.round((new Date(b + 'T00:00') - new Date(a + 'T00:00')) / 864e5); }
+function localIso(d) { return ymd(d) + 'T' + hm(d); }
+function fmtLocal(iso) { const d = new Date(iso); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + hm(d); }
+function dateLabel(i) {
+  if (!i.date) return '';
+  const d = toDate(i.date);
+  return (d.getMonth() + 1) + '/' + d.getDate() + '(' + '日月火水木金土'[d.getDay()] + ')' + (i.date.length > 10 ? ' ' + i.date.slice(11) : '');
+}
+const byDate = (a, b) => String(a.date || '').localeCompare(String(b.date || ''));
+
+/* ===== 既定値（ルール集・分類リスト） ===== */
+const DEFAULT_RULES = [
+  'あなたは、メモを整理する係です。次のルールを必ず守ってください。',
+  '1. 出力はJSONだけにする。説明文や前置きは書かない。',
+  '2. 種類（type）は memo・event・task のどれか1つにする。',
+  '3. 日付（date）は YYYY-MM-DD、時刻があるときは YYYY-MM-DDTHH:MM の形にする。',
+  '4. 文章に日付がないときは date を null にする。日付を推測して作らない。',
+  '5. 「明日」「来週火曜」などは、依頼文にある今日の日付を基準にして直す。',
+  '6. 分類（category）は、依頼文の分類リストの中から選ぶ。合うものがなければ「未分類」にする。',
+  '7. 文章にない人名・数字・日付・会社情報を作らない。',
+  '8. 本文（body）は、元の文章の意味を変えずに短く整える。',
+  '9. 1つの文章に用件が複数あるときは、items に分けて入れる。',
+  '10. 迷ったときは memo にする。'
+].join('\n');
+const DEFAULT_CATS = ['会議・商談', '総務・人事', '店舗運営', '設備・施設', 'IT・システム', '経理', 'その他', '未分類'];
+const TMPL = {
+  auto: ['自動で振り分ける', '次の文章を、メモ・予定・タスクに振り分けてください。'],
+  minutes: ['議事録にする', '次の文章を議事録としてまとめてください。決定事項はmemo、次にやることはtask、日程が決まったものはeventにしてください。'],
+  tasks: ['タスクを抜き出す', '次の文章から、やること（タスク）だけを抜き出してください。'],
+  deal: ['商談記録にする', '次の文章を商談記録としてまとめてください。内容はmemo、次の予定はevent、こちらのやることはtaskにしてください。']
+};
+
+/* ===== データ ===== */
+function sampleItems() {
+  const t = new Date();
+  const d = (n) => ymd(addDays(t, n));
+  const mk = (type, title, date, category, body, extra) => Object.assign({
+    id: uid(), type, title, body, date, category, source: 'サンプル', status: 'open',
+    consent: 'granted', consentNote: 'サンプルデータ', original: body, createdAt: localIso(new Date())
+  }, extra || {});
+  return [
+    mk('event', '週次ミーティング', d(0) + 'T10:00', '会議・商談', '今週の予定と共有事項の確認（サンプル）'),
+    mk('event', '取引先との打合せ', d(2) + 'T14:00', '会議・商談', '資料を持参（サンプル）'),
+    mk('task', '備品の発注確認', d(1), '総務・人事', '発注数の最終確認（サンプル）'),
+    mk('task', '研修案内の下書き', d(-1), '総務・人事', '期限超過の例（サンプル）'),
+    mk('task', '月次の点検表を提出', d(5), '設備・施設', '（サンプル）'),
+    mk('task', '掲示物の差し替え', d(-3), '店舗運営', '完了済みの例（サンプル）', { status: 'done', completedAt: localIso(new Date()) }),
+    mk('memo', '店舗巡回メモ', null, '店舗運営', '入口の案内表示を確認。照明が一部暗い（サンプル）')
+  ];
+}
+function defaultState() {
+  return {
+    v: 1,
+    items: sampleItems(),
+    drafts: [],
+    settings: { rules: DEFAULT_RULES, rulesVersion: 'v1', categories: DEFAULT_CATS.slice(), modelName: 'Gemma 4', backupHours: 8 },
+    backup: { lastAt: null, unbacked: 0 }
+  };
+}
+let persistFailed = false;
+function load() { try { const r = localStorage.getItem(KEY); if (r) return JSON.parse(r); } catch (e) {} return null; }
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(S)); persistFailed = false; }
+  catch (e) { persistFailed = true; toast('端末内への保存に失敗しました。すぐに書き出してください'); }
+}
+let S = load() || defaultState();
+(function migrate() {
+  const d = defaultState();
+  S.items = S.items || []; S.drafts = S.drafts || [];
+  S.settings = Object.assign({}, d.settings, S.settings || {});
+  S.backup = Object.assign({}, d.backup, S.backup || {});
+  if (!S.settings.categories.includes('未分類')) S.settings.categories.push('未分類');
+})();
+function markDirty(n) { S.backup.unbacked += (n == null ? 1 : n); }
+
+const ui = { tab: 'today', q: '', ft: '', fs: '', fc: '', open: null, icsWarned: false, sw: ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) ? 'checking' : 'unsupported',
+  input: { text: '', json: '', tmpl: 'auto', consent: 'ungranted', err: '' } };
+
+/* ===== 検査（アプリ側のチェック） ===== */
+function validateItem(d) {
+  const e = [];
+  if (!TYPES[d.type]) e.push('種類が正しくありません');
+  if (!d.title || !String(d.title).trim()) e.push('件名を入れてください');
+  if (d.date && d.date[0] === 'T') e.push('時刻だけでは保存できません。日付も入れてください');
+  else if (d.date && !validDate(d.date)) e.push('日付の形式が正しくありません');
+  if (d.type === 'event' && !d.date) e.push('予定には日付が必要です');
+  if (!S.settings.categories.includes(d.category)) e.push('分類をリストから選んでください');
+  if (d.consent !== 'granted' && d.consent !== 'ungranted') e.push('許諾区分を選んでください');
+  return e;
+}
+
+/* ===== 簡易振り分け（LLMなし） ===== */
+function extractDate(line) {
+  const now = new Date(); const base = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  let d = null, m;
+  if ((m = line.match(/(\d{4})[\/年\-.](\d{1,2})[\/月\-.](\d{1,2})日?/))) d = new Date(+m[1], +m[2] - 1, +m[3]);
+  else if ((m = line.match(/(\d{1,2})月(\d{1,2})日/))) { d = new Date(base.getFullYear(), +m[1] - 1, +m[2]); if (d < addDays(base, -30)) d.setFullYear(d.getFullYear() + 1); }
+  else if (/明後日|あさって/.test(line)) d = addDays(base, 2);
+  else if (/明日|あした/.test(line)) d = addDays(base, 1);
+  else if (/今日|本日/.test(line)) d = base;
+  else if ((m = line.match(/来週の?([日月火水木金土])曜?/))) { const mon = addDays(base, -((base.getDay() + 6) % 7)); d = addDays(mon, 7 + ((WD[m[1]] + 6) % 7)); }
+  else if ((m = line.match(/(?:今週の?|次の)?([日月火水木金土])曜/))) { d = addDays(base, (WD[m[1]] - base.getDay() + 7) % 7); }
+  if (d && isNaN(d)) d = null;
+  let time = null;
+  if ((m = line.match(/(午前|午後)?(\d{1,2}):(\d{2})/))) { let h = +m[2]; if (m[1] === '午後' && h < 12) h += 12; if (h < 24 && +m[3] < 60) time = pad(h) + ':' + m[3]; }
+  else if ((m = line.match(/(午前|午後)?(\d{1,2})時(半|(\d{1,2})分)?/))) { let h = +m[2]; if (m[1] === '午後' && h < 12) h += 12; const mi = m[3] === '半' ? 30 : (m[4] ? +m[4] : 0); if (h < 24 && mi < 60) time = pad(h) + ':' + pad(mi); }
+  if (!d && !time) return null;
+  if (!d) d = base;
+  return ymd(d) + (time ? 'T' + time : '');
+}
+const CAT_HINTS = [
+  [/(会議|打合せ|打ち合わせ|ミーティング|商談|面談|訪問)/, '会議・商談'],
+  [/(採用|面接|勤怠|給与|研修|入社|退職|シフト)/, '総務・人事'],
+  [/(店舗|ホール|巡回|接客|清掃)/, '店舗運営'],
+  [/(修理|故障|設備|空調|照明|点検)/, '設備・施設'],
+  [/(PC|パソコン|システム|アプリ|ネットワーク|ログイン)/i, 'IT・システム'],
+  [/(請求|見積|経費|精算|支払)/, '経理']
+];
+function guessCategory(line) {
+  for (const [re, c] of CAT_HINTS) if (re.test(line) && S.settings.categories.includes(c)) return c;
+  return '未分類';
+}
+function classify(line) {
+  const date = extractDate(line);
+  const ev = /(会議|打合せ|打ち合わせ|ミーティング|MTG|商談|面談|訪問|研修|来店|説明会)/i.test(line);
+  const tk = /(までに|期限|提出|確認|連絡|手配|依頼|発注|準備|作成|送付|返信|対応|しておく|すること|お願い)/.test(line);
+  let type = 'memo';
+  if (date && ev) type = 'event'; else if (tk) type = 'task';
+  return { type, title: line.length > 30 ? line.slice(0, 30) + '…' : line, body: line, date, category: guessCategory(line) };
+}
+function simpleSplit(text) {
+  return text.split(/\n+|。/).map((s) => s.trim()).filter(Boolean).map(classify);
+}
+
+/* ===== ルール付き依頼文 ===== */
+function buildPrompt(text, tmpl) {
+  const now = new Date();
+  return S.settings.rules + '\n\n' +
+    '【今日の日付】' + ymd(now) + '（' + '日月火水木金土'[now.getDay()] + '曜日）\n' +
+    '【分類リスト】' + S.settings.categories.join('、') + '\n' +
+    '【依頼】' + TMPL[tmpl][1] + '\n' +
+    '【出力形式】\n{"rules_version":"' + S.settings.rulesVersion + '","items":[{"type":"memo または event または task","title":"","body":"","date":null,"category":""}]}\n\n' +
+    '【元の文章】\n' + text;
+}
+function parseLLM(text, original, consent) {
+  let t = text.trim().replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim();
+  const a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b < a) throw new Error('JSONが見つかりません');
+  let o;
+  try { o = JSON.parse(t.slice(a, b + 1)); } catch (e) { throw new Error('JSONとして読み取れません（' + e.message + '）'); }
+  if (!Array.isArray(o.items) || !o.items.length) throw new Error('items（項目の配列）がありません');
+  const common = [];
+  if (o.rules_version && o.rules_version !== S.settings.rulesVersion) common.push('ルール集の版が違います（LLM：' + o.rules_version + ' / このアプリ：' + S.settings.rulesVersion + '）');
+  return o.items.map((x) => {
+    const notes = common.slice();
+    x = x || {};
+    let type = String(x.type || '').toLowerCase();
+    if (!TYPES[type]) { if (x.type) notes.push('種類「' + x.type + '」は不明なためメモにしました'); type = 'memo'; }
+    let date = x.date;
+    if (date === '' || date == null) date = null;
+    else {
+      date = String(date).trim();
+      if (!DATE_RE.test(date)) {
+        const m = date.match(/^(\d{4})[\/.\-](\d{1,2})[\/.\-](\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/);
+        const fixed = m ? m[1] + '-' + pad(+m[2]) + '-' + pad(+m[3]) + (m[4] ? 'T' + pad(+m[4]) + ':' + m[5] : '') : null;
+        if (fixed && validDate(fixed)) { notes.push('日付の書き方を直しました'); date = fixed; }
+        else { notes.push('日付「' + date + '」を読み取れないため空にしました'); date = null; }
+      } else if (!validDate(date)) { notes.push('日付「' + date + '」は存在しないため空にしました'); date = null; }
+    }
+    let category = String(x.category || '');
+    if (!S.settings.categories.includes(category)) { if (category) notes.push('分類「' + category + '」はリスト外のため未分類にしました'); category = '未分類'; }
+    let title = String(x.title || '').trim(); const body = String(x.body || '');
+    if (!title && body) title = body.slice(0, 30);
+    return { id: uid(), type, title, body, date, category, consent, original, source: 'LLM', notes, errors: [] };
+  });
+}
+
+/* ===== ファイルの書き出し・共有 ===== */
+async function shareFiles(files, title) {
+  const fl = files.map((f) => new File([f.content], f.name, { type: f.type }));
+  if (navigator.canShare && navigator.canShare({ files: fl })) {
+    try { await navigator.share({ files: fl, title }); return true; }
+    catch (e) { if (e && e.name === 'AbortError') return false; }
+  }
+  for (const f of files) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([f.content], { type: f.type }));
+    a.download = f.name; document.body.appendChild(a); a.click(); a.remove();
+  }
+  return true;
+}
+function csvCell(v) { v = String(v == null ? '' : v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+function buildCsv() {
+  const head = ['種類', '件名', '日付', '分類', '状態', '許諾区分', '本文', '元の文章', '作成日時', '元アプリ'];
+  const rows = S.items.map((i) => [TYPES[i.type], i.title, i.date || '', i.category, i.status === 'done' ? '完了' : '未完了', i.consent === 'granted' ? '許諾済み' : '未許諾', i.body, i.original, i.createdAt, i.source]);
+  return '\uFEFF' + [head].concat(rows).map((r) => r.map(csvCell).join(',')).join('\r\n');
+}
+function icsEsc(s) { return String(s).replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\n/g, '\\n'); }
+function icsDT(s) { return s.replace(/[-:]/g, '') + (s.length === 10 ? '' : '00'); }
+function icsEnd(s) {
+  const d = toDate(s);
+  if (s.length === 10) return ymd(addDays(d, 1)).replace(/-/g, '');
+  d.setHours(d.getHours() + 1);
+  return ymd(d).replace(/-/g, '') + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+}
+function buildIcs(list) {
+  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+/, '');
+  const L = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//LLM Madoguchi//JA', 'CALSCALE:GREGORIAN'];
+  for (const i of list) {
+    const all = i.date.length === 10;
+    L.push('BEGIN:VEVENT', 'UID:' + i.id + '@llm-madoguchi', 'DTSTAMP:' + stamp,
+      all ? 'DTSTART;VALUE=DATE:' + icsDT(i.date) : 'DTSTART:' + icsDT(i.date),
+      all ? 'DTEND;VALUE=DATE:' + icsEnd(i.date) : 'DTEND:' + icsEnd(i.date),
+      'SUMMARY:' + icsEsc((i.type === 'task' ? '【期限】' : '') + i.title),
+      'BEGIN:VALARM', 'ACTION:DISPLAY', 'DESCRIPTION:' + icsEsc(i.title),
+      all ? 'TRIGGER;RELATED=START:PT9H' : 'TRIGGER:-PT15M', 'END:VALARM', 'END:VEVENT');
+  }
+  L.push('END:VCALENDAR');
+  return L.join('\r\n');
+}
+async function exportIcs(list) {
+  if (!list.length) { toast('書き出せる予定・期限がありません'); return; }
+  if (!ui.icsWarned) {
+    if (!confirm('カレンダーの登録先がiCloudだと、内容が外部に同期される場合があります。\n「このiPhone内」のカレンダーに登録してください。\n（ファイルには件名だけを入れています）\n\n続けますか？')) return;
+    ui.icsWarned = true;
+  }
+  const ok = await shareFiles([{ name: 'llm窓口_予定_' + stampOf(new Date()) + '.ics', type: 'text/calendar', content: buildIcs(list) }], 'カレンダー用ファイル');
+  if (ok) toast('カレンダー用ファイルを書き出しました（通知つき）');
+}
+async function exportBackup() {
+  const now = new Date();
+  const data = { app: 'LLM窓口', version: APP_VERSION, exportedAt: localIso(now), rulesVersion: S.settings.rulesVersion, count: S.items.length, items: S.items, categories: S.settings.categories };
+  const json = JSON.stringify(data, null, 2);
+  let chk; try { chk = JSON.parse(json); } catch (e) { chk = null; }
+  if (!chk || chk.items.length !== S.items.length) { toast('照合に失敗しました。書き出しをやり直してください'); return; }
+  const st = stampOf(now), v = 'v' + APP_VERSION;
+  const ok = await shareFiles([
+    { name: 'llm窓口_バックアップ_' + st + '_' + v + '.json', type: 'application/json', content: json },
+    { name: 'llm窓口_一覧_' + st + '_' + v + '.csv', type: 'text/csv', content: buildCsv() }
+  ], 'LLM窓口 バックアップ');
+  if (ok) {
+    S.backup.lastAt = localIso(now); S.backup.unbacked = 0; save(); render();
+    toast(S.items.length + '件を書き出しました（照合OK）。「ファイルに保存」で05_バックアップへ');
+  }
+}
+function importJson(text) {
+  let o; try { o = JSON.parse(text); } catch (e) { toast('JSONとして読み取れません'); return; }
+  const arr = Array.isArray(o) ? o : (Array.isArray(o.items) ? o.items : null);
+  if (!arr) { toast('items がありません'); return; }
+  const own = !Array.isArray(o) && o.app === 'LLM窓口';
+  const ids = new Set(S.items.map((i) => i.id));
+  let add = 0, dup = 0, bad = 0;
+  for (const x of arr) {
+    if (!x || !TYPES[x.type] || !String(x.title || '').trim()) { bad++; continue; }
+    if (x.id && ids.has(x.id)) { dup++; continue; }
+    const date = validDate(x.date) && x.date ? x.date : null;
+    const it = {
+      id: x.id || uid(), type: x.type, title: String(x.title), body: String(x.body || ''), date,
+      category: S.settings.categories.includes(x.category) ? x.category : '未分類',
+      source: x.source || '取込', status: x.status === 'done' ? 'done' : 'open',
+      consent: own && x.consent === 'granted' ? 'granted' : 'ungranted',
+      consentNote: x.consentNote || '', original: String(x.original || x.body || ''), createdAt: x.createdAt || localIso(new Date())
+    };
+    if (it.status === 'done') it.completedAt = x.completedAt || localIso(new Date());
+    S.items.unshift(it); ids.add(it.id); add++;
+  }
+  if (add) { markDirty(add); save(); }
+  render();
+  toast('取り込み：追加' + add + '件／重複' + dup + '件／不可' + bad + '件' + (own ? '' : '（許諾区分は未許諾にしました）'));
+}
+
+/* ===== バックアップの状態 ===== */
+function backupInfo() {
+  const b = S.backup, n = b.unbacked;
+  const hrs = b.lastAt ? (Date.now() - new Date(b.lastAt)) / 36e5 : null;
+  let level = 'ok';
+  if (n > 0) level = (hrs == null || hrs >= S.settings.backupHours) ? 'bad' : 'warn';
+  return { level, n, last: b.lastAt ? fmtLocal(b.lastAt) : '未実施', hrs };
+}
+function backupPanel() {
+  const b = backupInfo();
+  const msg = b.n === 0 ? '未バックアップはありません' : '未バックアップ ' + b.n + '件' + (b.level === 'bad' ? '（書き出しをお願いします）' : '');
+  return '<div class="status ' + b.level + '"><div><b>' + msg + '</b></div><div class="small" style="color:inherit">最終バックアップ：' + esc(b.last) + '</div>' +
+    '<button class="btn' + (b.level === 'ok' ? '' : ' primary') + '" data-act="exportBackup">今すぐ書き出す（復元用＋Excel用）</button></div>';
+}
+
+/* ===== 画面 ===== */
+function badge(i) { return '<span class="b ' + i.type + '">' + TYPES[i.type] + '</span>'; }
+function consentBadge(i) { return i.consent === 'granted' ? '' : '<span class="b ng">未許諾</span>'; }
+function isLate(i) { return i.type === 'task' && i.status !== 'done' && i.date && i.date.slice(0, 10) < ymd(new Date()); }
+function todayRow(i) {
+  const late = isLate(i);
+  return '<div class="row' + (i.status === 'done' ? ' done' : '') + '"><div class="rline"><div><div class="rt">' + badge(i) + '<b>' + esc(i.title) + '</b>' + consentBadge(i) + '</div>' +
+    '<div class="rs' + (late ? ' late' : '') + '">' + esc(dateLabel(i)) + (late ? ' 期限超過' : '') + (i.category ? ' ・' + esc(i.category) : '') + '</div></div>' +
+    (i.type === 'task' ? '<button class="mini" data-act="toggle" data-id="' + i.id + '">' + (i.status === 'done' ? '戻す' : '完了') + '</button>' : '') + '</div></div>';
+}
+function section(title, list, emptyMsg) {
+  return '<div class="card"><h3 style="margin-top:0">' + title + '</h3>' + (list.length ? list.map(todayRow).join('') : '<div class="empty">' + emptyMsg + '</div>') + '</div>';
+}
+function viewToday() {
+  const now = new Date(), today = ymd(now), items = S.items;
+  const evs = items.filter((i) => i.type === 'event' && i.date && i.date.slice(0, 10) === today).sort(byDate);
+  const open = items.filter((i) => i.type === 'task' && i.status !== 'done' && i.date);
+  const overdue = open.filter((i) => i.date.slice(0, 10) < today).sort(byDate);
+  const soon = open.filter((i) => { const k = i.date.slice(0, 10); return k >= today && daysBetween(today, k) <= 3; }).sort(byDate);
+  const done = items.filter((i) => i.type === 'task' && i.status === 'done' && i.completedAt && i.completedAt.slice(0, 10) === today);
+  const memos = items.filter((i) => i.type === 'memo').slice(0, 3);
+  const w = '日月火水木金土'[now.getDay()];
+  return '<h2>' + (now.getMonth() + 1) + '月' + now.getDate() + '日（' + w + '）</h2>' + backupPanel() +
+    (S.drafts.length ? '<div class="status warn"><b>確認待ちが' + S.drafts.length + '件あります</b><button class="btn" data-tab="confirm">確認画面へ</button></div>' : '') +
+    section('今日の予定', evs, '今日の予定はありません') +
+    section('期限が過ぎたタスク', overdue, 'ありません') +
+    section('3日以内に期限のタスク', soon, 'ありません') +
+    section('今日完了したタスク', done, 'まだありません') +
+    section('直近のメモ', memos, 'メモはありません') +
+    '<button class="btn" data-act="exportIcs">今日以降の予定・期限をカレンダー用に書き出す</button>';
+}
+function viewInput() {
+  const u = ui.input, granted = u.consent === 'granted';
+  const opts = Object.keys(TMPL).map((k) => '<option value="' + k + '"' + (u.tmpl === k ? ' selected' : '') + '>' + TMPL[k][0] + '</option>').join('');
+  return '<h2>入力</h2><div class="card">' +
+    '<label>メモ・文字起こしを入れる</label><textarea id="in-text" rows="7" placeholder="例：明日の10時に取引先と打合せ。来週火曜までに見積書を送る。">' + esc(u.text) + '</textarea>' +
+    '<label>この内容は、ローカルLLMに入れてよいと許諾を得ていますか</label>' +
+    '<div class="seg"><button class="' + (granted ? 'on granted' : '') + '" data-act="consent" data-v="granted">許諾済み</button><button class="' + (!granted ? 'on ungranted' : '') + '" data-act="consent" data-v="ungranted">未許諾</button></div>' +
+    (granted ? '' : '<div class="note">未許諾の内容はLLMに渡せません。下の「簡易振り分け」を使えます。</div>') +
+    '</div>' +
+    '<div class="card"><h3 style="margin-top:0">LLM（' + esc(S.settings.modelName) + '）に振り分けてもらう</h3>' +
+    '<label>依頼の種類</label><select id="in-tmpl">' + opts + '</select>' +
+    '<button class="btn primary" data-act="copyPrompt"' + (granted ? '' : ' disabled') + '>① ルール付き依頼文をコピー</button>' +
+    '<div class="small" style="margin-top:6px">② ローカルLLMのアプリに貼って実行 → ③ 出た結果をコピーして、下に貼る</div>' +
+    '<label>LLMの結果（JSON）</label><textarea id="in-json" rows="5" placeholder="LLMが出したJSONを貼る">' + esc(u.json) + '</textarea>' +
+    (u.err ? '<div class="err">' + esc(u.err) + '</div>' : '') +
+    '<button class="btn" data-act="loadJson"' + (granted ? '' : ' disabled') + '>④ 結果を確認画面へ</button></div>' +
+    '<div class="card"><h3 style="margin-top:0">LLMなしで振り分ける</h3><div class="small">日付やキーワードから簡易に判定します。精度は高くないので、確認画面で直してください。</div>' +
+    '<button class="btn" data-act="simple">簡易振り分け → 確認画面へ</button></div>';
+}
+function draftCard(d) {
+  const cats = S.settings.categories.map((c) => '<option' + (d.category === c ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
+  const types = Object.keys(TYPES).map((k) => '<option value="' + k + '"' + (d.type === k ? ' selected' : '') + '>' + TYPES[k] + '</option>').join('');
+  const dd = d.date ? d.date.slice(0, 10) : '', tt = d.date && d.date.length > 10 ? d.date.slice(11, 16) : '';
+  return '<div class="card" data-did="' + d.id + '"><div class="small">元：' + esc(d.source) + (d.editOf ? '（編集中）' : '') + '</div>' +
+    (d.notes || []).map((n) => '<div class="note">' + esc(n) + '</div>').join('') +
+    (d.errors || []).map((n) => '<div class="err">' + esc(n) + '</div>').join('') +
+    '<label>種類</label><select data-f="type">' + types + '</select>' +
+    '<label>件名</label><input data-f="title" value="' + esc(d.title) + '">' +
+    '<label>日付</label><input type="date" data-f="date" value="' + esc(dd) + '">' +
+    '<label>時刻（なければ空）</label><input type="time" data-f="time" value="' + esc(tt) + '">' +
+    '<label>分類</label><select data-f="category">' + cats + '</select>' +
+    '<label>許諾区分</label><select data-f="consent"><option value="ungranted"' + (d.consent === 'ungranted' ? ' selected' : '') + '>未許諾</option><option value="granted"' + (d.consent === 'granted' ? ' selected' : '') + '>許諾済み</option></select>' +
+    '<label>本文</label><textarea data-f="body" rows="3">' + esc(d.body) + '</textarea>' +
+    '<details><summary>元の文章を見る</summary><pre>' + esc(d.original) + '</pre></details>' +
+    '<button class="btn primary" data-act="saveDraft" data-id="' + d.id + '">保存</button>' +
+    '<button class="btn danger" data-act="discard" data-id="' + d.id + '">破棄</button></div>';
+}
+function viewConfirm() {
+  if (!S.drafts.length) return '<h2>確認</h2><div class="empty">確認待ちはありません。</div>';
+  return '<h2>確認（' + S.drafts.length + '件）</h2><div class="small" style="margin-bottom:8px">保存ボタンを押したものだけが保存されます。</div>' + S.drafts.map(draftCard).join('') +
+    (S.drafts.length > 1 ? '<button class="btn primary" data-act="saveAll">すべて保存</button>' : '');
+}
+function viewList() {
+  const t = Object.keys(TYPES).map((k) => '<option value="' + k + '"' + (ui.ft === k ? ' selected' : '') + '>' + TYPES[k] + '</option>').join('');
+  return '<h2>一覧・検索</h2><input id="q" placeholder="キーワード（スペースで絞り込み）" value="' + esc(ui.q) + '">' +
+    '<div class="filters"><select id="ft"><option value="">種類すべて</option>' + t + '</select>' +
+    '<select id="fs"><option value="">状態すべて</option><option value="open"' + (ui.fs === 'open' ? ' selected' : '') + '>未完了</option><option value="done"' + (ui.fs === 'done' ? ' selected' : '') + '>完了</option></select>' +
+    '<select id="fc"><option value="">許諾すべて</option><option value="granted"' + (ui.fc === 'granted' ? ' selected' : '') + '>許諾済み</option><option value="ungranted"' + (ui.fc === 'ungranted' ? ' selected' : '') + '>未許諾</option></select></div>' +
+    '<div id="list"></div>';
+}
+function renderList() {
+  const el = $('#list'); if (!el) return;
+  const kws = ui.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
+  const list = S.items.filter((i) => {
+    if (ui.ft && i.type !== ui.ft) return false;
+    if (ui.fs && (i.status === 'done' ? 'done' : 'open') !== ui.fs) return false;
+    if (ui.fc && i.consent !== ui.fc) return false;
+    const hay = [i.title, i.body, i.category, i.original, TYPES[i.type]].join(' ').toLowerCase();
+    return kws.every((k) => hay.includes(k));
+  }).sort((a, b) => String(b.createdAt).localeCompare(String(a.createdAt)));
+  if (!list.length) { el.innerHTML = '<div class="empty">該当する項目がありません</div>'; return; }
+  el.innerHTML = '<div class="small">' + list.length + '件</div><div class="card">' + list.map((i) => {
+    const open = ui.open === i.id;
+    return '<div class="row' + (i.status === 'done' ? ' done' : '') + '"><div data-act="expand" data-id="' + i.id + '"><div class="rt">' + badge(i) + '<b>' + esc(i.title) + '</b>' + consentBadge(i) + '</div>' +
+      '<div class="rs' + (isLate(i) ? ' late' : '') + '">' + esc(dateLabel(i)) + (isLate(i) ? ' 期限超過' : '') + (i.category ? ' ・' + esc(i.category) : '') + (i.source === 'サンプル' ? ' ・サンプル' : '') + '</div></div>' +
+      (open ? '<div style="margin-top:8px">' + (i.body ? '<div>' + esc(i.body) + '</div>' : '') +
+        '<details><summary>元の文章</summary><pre>' + esc(i.original) + '</pre></details>' +
+        '<div class="small">作成：' + esc(i.createdAt) + ' ／ ' + esc(i.source) + (i.consent === 'granted' ? ' ／ 許諾済み' : ' ／ 未許諾') + '</div>' +
+        '<div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap">' +
+        (i.type === 'task' ? '<button class="mini" data-act="toggle" data-id="' + i.id + '">' + (i.status === 'done' ? '未完了に戻す' : '完了にする') + '</button>' : '') +
+        '<button class="mini" data-act="edit" data-id="' + i.id + '">編集</button>' +
+        (i.date && i.type !== 'memo' ? '<button class="mini" data-act="icsOne" data-id="' + i.id + '">カレンダー用</button>' : '') +
+        '<button class="mini danger" data-act="del" data-id="' + i.id + '">削除</button></div></div>' : '') + '</div>';
+  }).join('') + '</div>';
+}
+function viewSettings() {
+  const s = S.settings, b = backupInfo();
+  return '<h2>設定</h2>' +
+    '<div class="card"><b>LLM窓口　v' + APP_VERSION + '</b><div class="small">' + APP_DATE + ' ／ 保存件数 ' + S.items.length + '件 ／ 確認待ち ' + S.drafts.length + '件</div>' +
+    '<div class="small">オフライン対応：' + (ui.sw === 'ready' ? '準備できています（電波がなくても開けます）' : ui.sw === 'checking' ? '準備中です（ネットにつないだまま、もう一度開いてください）' : 'この開き方では使えません（公開したURLから開いてください）') + '</div></div>' +
+    backupPanel() +
+    '<div class="card"><h3 style="margin-top:0">バックアップ・取り込み</h3>' +
+    '<label>バックアップの警告までの時間（時間）</label><input type="number" id="s-hours" min="1" max="72" value="' + s.backupHours + '">' +
+    '<button class="btn" data-act="saveHours">時間を保存</button>' +
+    '<label>取り込み用（JSON）</label><input type="file" id="imp" accept=".json,application/json">' +
+    '<div class="small" style="margin-top:4px">このアプリのバックアップは許諾区分をそのまま復元します。他のアプリのファイルは「未許諾」で取り込みます。</div></div>' +
+    '<div class="card"><h3 style="margin-top:0">モデル（差し替え用）</h3><label>使用モデル名（表示用）</label><input id="s-model" value="' + esc(s.modelName) + '"><button class="btn" data-act="saveModel">保存</button></div>' +
+    '<div class="card"><h3 style="margin-top:0">ルール集</h3><label>版番号</label><input id="s-rv" value="' + esc(s.rulesVersion) + '">' +
+    '<label>ルール本文（Claudeで作ったものを貼り替える）</label><textarea id="s-rules" rows="10">' + esc(s.rules) + '</textarea>' +
+    '<button class="btn" data-act="saveRules">ルール集を保存</button><button class="btn" data-act="resetRules">初期のルール集に戻す</button></div>' +
+    '<div class="card"><h3 style="margin-top:0">分類リスト</h3><label>1行に1つ</label><textarea id="s-cats" rows="8">' + esc(s.categories.join('\n')) + '</textarea><button class="btn" data-act="saveCats">分類リストを保存</button></div>' +
+    '<div class="card"><h3 style="margin-top:0">iPhoneへの設置</h3><ol class="small" style="padding-left:18px;margin:6px 0">' +
+    '<li>このページをSafariで開く</li><li>共有ボタン →「ホーム画面に追加」</li><li>ホーム画面のアイコンから開く</li>' +
+    '<li>ローカルLLMのアプリにモデルを入れる</li><li>カレンダーの登録先を「このiPhone内」にする</li><li>バックアップの時刻を、リマインダーに登録する</li></ol></div>' +
+    '<div class="card"><h3 style="margin-top:0">データ</h3><button class="btn" data-act="sample">サンプルデータを入れ直す</button><button class="btn danger" data-act="wipe">すべて削除（空の状態にする）</button></div>';
+}
+const VIEWS = { today: viewToday, input: viewInput, confirm: viewConfirm, list: viewList, settings: viewSettings };
+function render() {
+  $('#main').innerHTML = VIEWS[ui.tab]() + '<footer>LLM窓口 v' + APP_VERSION + '（' + APP_DATE + '）</footer>';
+  if (ui.tab === 'list') renderList();
+  document.querySelectorAll('#nav button').forEach((b) => {
+    b.classList.toggle('on', b.dataset.tab === ui.tab);
+    const old = b.querySelector('.dot'); if (old) old.remove();
+    if (b.dataset.tab === 'confirm' && S.drafts.length) { const s = document.createElement('span'); s.className = 'dot'; s.textContent = S.drafts.length; b.appendChild(s); }
+  });
+  updHeader();
+}
+function updHeader() { $('#hver').textContent = 'v' + APP_VERSION + ' ・ ' + APP_DATE + (navigator.onLine === false ? ' ・オフライン' : ''); }
+window.addEventListener('online', updHeader);
+window.addEventListener('offline', updHeader);
+function go(tab) { ui.tab = tab; render(); window.scrollTo(0, 0); }
+let toastTimer;
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove('show'), 3200); }
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+  document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} ta.remove(); return ok;
+}
+
+/* ===== 確認画面の読み取りと保存 ===== */
+function readDraft(card, d) {
+  const g = (f) => card.querySelector('[data-f="' + f + '"]').value;
+  d.type = g('type'); d.title = g('title'); d.category = g('category'); d.consent = g('consent'); d.body = g('body');
+  const date = g('date'), time = g('time');
+  d.date = date ? (time ? date + 'T' + time : date) : (time ? 'T' + time : null);
+}
+function commitDraft(d) {
+  const it = { id: d.editOf || uid(), type: d.type, title: d.title.trim(), body: d.body, date: d.date || null, category: d.category,
+    source: d.source, status: 'open', consent: d.consent, consentNote: '', original: d.original, createdAt: localIso(new Date()) };
+  if (d.editOf) {
+    const idx = S.items.findIndex((x) => x.id === d.editOf);
+    if (idx >= 0) { const old = S.items[idx]; it.createdAt = old.createdAt; it.source = old.source; it.status = old.status; if (old.completedAt) it.completedAt = old.completedAt; S.items[idx] = it; }
+    else S.items.unshift(it);
+  } else S.items.unshift(it);
+  S.drafts = S.drafts.filter((x) => x.id !== d.id);
+  markDirty(1);
+}
+
+/* ===== 操作 ===== */
+const ACT = {
+  consent(a) { ui.input.consent = a.dataset.v; render(); },
+  async copyPrompt() {
+    const u = ui.input;
+    if (!u.text.trim()) { toast('メモ・文字起こしを入れてください'); return; }
+    toast((await copyText(buildPrompt(u.text, u.tmpl))) ? '依頼文をコピーしました。LLMのアプリに貼ってください' : 'コピーに失敗しました');
+  },
+  loadJson() {
+    const u = ui.input;
+    if (!u.json.trim()) { u.err = 'LLMの結果を貼ってください'; render(); return; }
+    try {
+      const ds = parseLLM(u.json, u.text, u.consent);
+      S.drafts = ds.concat(S.drafts); save(); u.json = ''; u.err = ''; u.text = ''; go('confirm');
+    } catch (e) { u.err = e.message; render(); }
+  },
+  simple() {
+    const u = ui.input;
+    if (!u.text.trim()) { toast('メモ・文字起こしを入れてください'); return; }
+    const ds = simpleSplit(u.text).map((x) => Object.assign({ id: uid(), consent: u.consent, original: u.text, source: '簡易', notes: [], errors: [] }, x));
+    S.drafts = ds.concat(S.drafts); save(); u.text = ''; u.err = ''; go('confirm');
+  },
+  saveDraft(a) {
+    const d = S.drafts.find((x) => x.id === a.dataset.id); if (!d) return;
+    readDraft(a.closest('[data-did]'), d);
+    const errs = validateItem(d);
+    if (errs.length) { d.errors = errs; render(); return; }
+    commitDraft(d); save(); render(); toast('保存しました');
+  },
+  saveAll() {
+    const cards = document.querySelectorAll('[data-did]');
+    cards.forEach((c) => { const d = S.drafts.find((x) => x.id === c.dataset.did); if (d) readDraft(c, d); });
+    let ok = 0;
+    S.drafts.slice().forEach((d) => { const errs = validateItem(d); if (errs.length) d.errors = errs; else { commitDraft(d); ok++; } });
+    save(); render(); toast(ok + '件を保存しました' + (S.drafts.length ? '（直す項目が残っています）' : ''));
+  },
+  discard(a) { S.drafts = S.drafts.filter((x) => x.id !== a.dataset.id); save(); render(); },
+  toggle(a) {
+    const i = S.items.find((x) => x.id === a.dataset.id); if (!i) return;
+    if (i.status === 'done') { i.status = 'open'; delete i.completedAt; } else { i.status = 'done'; i.completedAt = localIso(new Date()); }
+    markDirty(1); save(); render();
+  },
+  expand(a) { ui.open = ui.open === a.dataset.id ? null : a.dataset.id; renderList(); },
+  edit(a) {
+    const i = S.items.find((x) => x.id === a.dataset.id); if (!i) return;
+    if (S.drafts.some((d) => d.editOf === i.id)) { go('confirm'); return; }
+    S.drafts.unshift({ id: uid(), editOf: i.id, type: i.type, title: i.title, body: i.body, date: i.date, category: i.category, consent: i.consent, original: i.original, source: i.source, notes: [], errors: [] });
+    save(); go('confirm');
+  },
+  del(a) {
+    const i = S.items.find((x) => x.id === a.dataset.id); if (!i) return;
+    if (!confirm('「' + i.title + '」を削除しますか？')) return;
+    S.items = S.items.filter((x) => x.id !== i.id); markDirty(1); save(); render();
+  },
+  exportBackup() { exportBackup(); },
+  exportIcs() {
+    const today = ymd(new Date());
+    exportIcs(S.items.filter((i) => i.date && i.type !== 'memo' && i.status !== 'done' && i.date.slice(0, 10) >= today));
+  },
+  icsOne(a) { const i = S.items.find((x) => x.id === a.dataset.id); if (i && i.date) exportIcs([i]); },
+  saveHours() { const v = parseInt($('#s-hours').value, 10); if (!(v >= 1 && v <= 72)) { toast('1〜72で入れてください'); return; } S.settings.backupHours = v; save(); render(); toast('保存しました'); },
+  saveModel() { S.settings.modelName = $('#s-model').value.trim() || 'Gemma 4'; save(); render(); toast('保存しました'); },
+  saveRules() {
+    const r = $('#s-rules').value.trim(), v = $('#s-rv').value.trim();
+    if (!r || !v) { toast('版番号とルール本文を入れてください'); return; }
+    S.settings.rules = r; S.settings.rulesVersion = v; save(); render(); toast('ルール集 ' + v + ' を保存しました');
+  },
+  resetRules() { S.settings.rules = DEFAULT_RULES; S.settings.rulesVersion = 'v1'; save(); render(); toast('初期のルール集に戻しました'); },
+  saveCats() {
+    const c = $('#s-cats').value.split('\n').map((x) => x.trim()).filter(Boolean);
+    if (!c.includes('未分類')) c.push('未分類');
+    S.settings.categories = Array.from(new Set(c)); save(); render(); toast('分類リストを保存しました');
+  },
+  sample() { if (!confirm('サンプルデータを追加します。よろしいですか？')) return; S.items = sampleItems().concat(S.items); save(); render(); toast('サンプルを追加しました'); },
+  wipe() {
+    if (!confirm('すべてのデータを削除します。先にバックアップを書き出しましたか？\n続けますか？')) return;
+    S.items = []; S.drafts = []; S.backup = { lastAt: null, unbacked: 0 }; save(); render(); toast('空の状態にしました');
+  }
+};
+
+document.addEventListener('click', (e) => {
+  const t = e.target.closest('[data-tab]'); if (t) { go(t.dataset.tab); return; }
+  const a = e.target.closest('[data-act]'); if (!a || a.disabled) return;
+  const fn = ACT[a.dataset.act]; if (fn) fn(a, e);
+});
+document.addEventListener('input', (e) => {
+  const id = e.target.id;
+  if (id === 'in-text') ui.input.text = e.target.value;
+  else if (id === 'in-json') ui.input.json = e.target.value;
+  else if (id === 'q') { ui.q = e.target.value; renderList(); }
+});
+document.addEventListener('change', (e) => {
+  const id = e.target.id;
+  if (id === 'in-tmpl') ui.input.tmpl = e.target.value;
+  else if (id === 'ft') { ui.ft = e.target.value; renderList(); }
+  else if (id === 'fs') { ui.fs = e.target.value; renderList(); }
+  else if (id === 'fc') { ui.fc = e.target.value; renderList(); }
+  else if (id === 'imp') {
+    const f = e.target.files && e.target.files[0]; if (!f) return;
+    const r = new FileReader(); r.onload = () => importJson(String(r.result)); r.readAsText(f); e.target.value = '';
+  }
+});
+
+/* ===== 起動 ===== */
+if (ui.sw === 'checking') {
+  navigator.serviceWorker.register('sw.js')
+    .then(() => navigator.serviceWorker.ready)
+    .then(() => caches.has('llm-madoguchi-v' + APP_VERSION))
+    .then((ok) => { ui.sw = ok ? 'ready' : 'checking'; if (ui.tab === 'settings') render(); })
+    .catch(() => { ui.sw = 'unsupported'; });
+}
+render();
+</script>
+</body>
+</html>
